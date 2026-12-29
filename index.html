@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OptiRoute - لوحة تحسين المسارات</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f6f7f9; margin: 0; padding: 24px; color: #111827; }
+    .card { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 16px; font-size: 20px; }
+    label { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+    input, button { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; }
+    button { margin-top: 18px; background: #16a34a; color: #fff; border: 0; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    pre { margin-top: 18px; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; }
+    .err { color: #dc2626; font-weight: 600; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OptiRoute - تحسين المسارات</h1>
+
+    <label>مفتاح API (X-API-Key)</label>
+    <input id="apiKey" type="password" placeholder="الصق OPTIROUTE_API_KEY هنا" />
+
+    <label>خط عرض المستودع (depot_lat)</label>
+    <input id="depotLat" type="number" step="any" value="36.7538" />
+
+    <label>خط طول المستودع (depot_lon)</label>
+    <input id="depotLon" type="number" step="any" value="3.0588" />
+
+    <label>عدد المركبات (num_vehicles)</label>
+    <input id="numVehicles" type="number" min="1" value="2" />
+
+    <label>ملف التوصيل (CSV أو Excel)</label>
+    <input id="fileInput" type="file" accept=".csv,.xlsx,.xls" />
+
+    <button id="submitBtn" type="button">تحسين المسارات</button>
+    <div id="err" class="err"></div>
+    <pre id="out" hidden></pre>
+  </div>
+
+  <script>
+    const API_BASE = "https://optiroute-api.onrender.com";
+
+    document.getElementById("submitBtn").addEventListener("click", async () => {
+      const errEl = document.getElementById("err");
+      const outEl = document.getElementById("out");
+      const btn = document.getElementById("submitBtn");
+
+      errEl.textContent = "";
+      outEl.hidden = true;
+
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const file = document.getElementById("fileInput").files[0];
+
+      if (!apiKey) { errEl.textContent = "يرجى إدخال مفتاح API."; return; }
+      if (!file) { errEl.textContent = "يرجى اختيار ملف CSV أو Excel."; return; }
+
+      const form = new FormData();
+      form.append("file", file);
+      form.append("depot_lat", document.getElementById("depotLat").value);
+      form.append("depot_lon", document.getElementById("depotLon").value);
+      form.append("num_vehicles", document.getElementById("numVehicles").value);
+
+      btn.disabled = true;
+      btn.textContent = "جاري التحسين...";
+
+      try {
+        const res = await fetch(`${API_BASE}/v1/optimize-file`, {
+          method: "POST",
+          headers: { "X-API-Key": apiKey },
+          body: form
+        });
+
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+
+        if (!res.ok) {
+          errEl.textContent = `خطأ ${res.status}: ${typeof data === "string" ? data : JSON.stringify(data)}`;
+          return;
+        }
+
+        outEl.textContent = JSON.stringify(data, null, 2);
+        outEl.hidden = false;
+      } catch (e) {
+        errEl.textContent = `خطأ: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تحسين المسارات";
+      }
+    });
+  </script>
+</body>
+</html>
